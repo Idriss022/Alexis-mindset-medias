@@ -1,13 +1,16 @@
-# Calendrier des matchs d'alexismindset.com : met à jour calendrier/matchs.json deux fois par jour, sans le PC.
+# Calendrier des matchs, coupon du jour et logos d'alexismindset.com : mis à jour trois fois par jour, sans le PC.
 # Source : OpenLigaDB (licence ODbL 1.0), sans clé ni compte. Aucun secret : jeton GITHUB_TOKEN du dépôt, limité
-# à l'écriture du contenu. Dépôt public : minutes GitHub Actions gratuites. Le site lit le fichier directement
-# (aucun déploiement Netlify). Si la mise à jour échoue, le fichier précédent reste en ligne et la course passe
-# au rouge (courriel de GitHub au propriétaire du dépôt).
+# à l'écriture du contenu. Dépôt public : minutes GitHub Actions gratuites. Le site lit les fichiers directement
+# (aucun déploiement Netlify). Le coupon du jour est préparé la veille au soir et devient visible à 05:00 UTC
+# (6 h à Douala) : l'heure d'affichage ne dépend pas de l'heure réelle de la course. Si une étape échoue, les
+# fichiers précédents restent en ligne, les autres étapes continuent et la course passe au rouge (courriel de
+# GitHub au propriétaire du dépôt).
 name: Calendrier des matchs
 on:
   schedule:
-    - cron: "17 4 * * *"    # 04:17 UTC = 05:17 à Douala : programme du jour
-    - cron: "47 22 * * *"   # 22:47 UTC = 23:47 à Douala : scores de la soirée
+    - cron: "47 22 * * *"   # 22:47 UTC = 23:47 à Douala : scores de la soirée, coupon du lendemain préparé
+    - cron: "17 4 * * *"    # 04:17 UTC = 05:17 à Douala : programme du jour, coupon recalculé avant 6 h
+    - cron: "23 6 * * *"    # 06:23 UTC = 07:23 à Douala : rattrapage si les deux courses précédentes ont manqué
   workflow_dispatch:         # bouton « Run workflow » : test manuel ou relance après une panne
 permissions:
   contents: write
@@ -17,21 +20,39 @@ concurrency:
 jobs:
   maj:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
-      - name: Mise à jour depuis OpenLigaDB
+      - name: Calendrier (OpenLigaDB)
+        id: calendrier
+        continue-on-error: true
         run: python3 calendrier/maj_calendrier.py
-      - name: Publication du fichier (seulement s'il a changé)
+      - name: Coupon du jour (visible à 6 h, heure de Douala)
+        id: coupon
+        continue-on-error: true
+        run: python3 calendrier/coupon_du_jour.py
+      - name: Logos des équipes (nouveaux seulement)
+        id: logos
+        continue-on-error: true
+        run: |
+          python3 -c "import PIL" 2>/dev/null || pip install --quiet --break-system-packages pillow || sudo apt-get install -y -qq python3-pil
+          python3 calendrier/logos_equipes.py
+      - name: Publication des fichiers (seulement s'ils ont changé)
         run: |
           git config user.name "calendrier-alexis"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add calendrier/matchs.json
+          git add -A calendrier/matchs.json calendrier/logos
+          if [ -f calendrier/coupon.json ]; then git add calendrier/coupon.json; fi
           if git diff --cached --quiet; then echo "Aucun changement"; exit 0; fi
-          git commit -m "Calendrier : mise à jour automatique"
+          git commit -m "Calendrier, coupon du jour et logos : mise à jour automatique"
           for essai in 1 2 3; do
             git push && exit 0
             sleep 5
             git pull --rebase
           done
+          exit 1
+      - name: Bilan (rouge si une étape a échoué)
+        if: steps.calendrier.outcome != 'success' || steps.coupon.outcome != 'success' || steps.logos.outcome != 'success'
+        run: |
+          echo "calendrier=${{ steps.calendrier.outcome }} coupon=${{ steps.coupon.outcome }} logos=${{ steps.logos.outcome }}"
           exit 1
