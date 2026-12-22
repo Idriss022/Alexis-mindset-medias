@@ -145,7 +145,8 @@ def normaliser(brut: list, comp_id: str, maintenant: dt.datetime) -> tuple[list,
         # Heure exactement 00:00 UTC : très souvent une heure provisoire dans la source → « heure à confirmer ».
         heure_sure = not (debut.hour == 0 and debut.minute == 0)
         matchs.append({"id": f"oldb-{mid}", "c": comp_id, "debut": iso(debut), "heure_sure": heure_sure,
-                       "dom": dom, "ext": ext, "statut": statut, "score": score,
+                       "dom": dom, "ext": ext, "dom_id": m["team1"].get("teamId"), "ext_id": m["team2"].get("teamId"),
+                       "statut": statut, "score": score,
                        "journee": (m.get("group") or {}).get("groupName") or ""})
     controle = {"total": len(matchs), "passes": passes, "sans_resultat": sans_resultat,
                 "incomplet": passes > 0 and sans_resultat / passes > SEUIL_INCOMPLET}
@@ -227,7 +228,10 @@ def construire(client: Client, precedent: dict | None, maintenant: dt.datetime) 
             if debut_fen <= lire_date(m["debut"]) <= fin_fen]
     for c in comps:
         c["n"] = sum(1 for m in tous if m["c"] == c["id"])
-    donnees = {"version": VERSION, "verifie": iso(maintenant),
+    # Logos déjà téléchargés par logos_equipes.py (qui tourne juste après) : liste gardée d'une mise à jour à l'autre.
+    # Listes des logos disponibles (tenues par logos_equipes.py) : reportées telles quelles d'une course à l'autre.
+    logos, logos_svg = ([i for i in (precedent or {}).get(k, []) if isinstance(i, int)] for k in ("logos", "logos_svg"))
+    donnees = {"version": VERSION, "verifie": iso(maintenant), "logos": logos, "logos_svg": logos_svg,
                "fenetre": {"debut": iso(debut_fen), "fin": iso(fin_fen)},
                "sources": [SOURCE], "mention": SOURCE["mention"],
                "requetes": client.n, "competitions": comps, "matchs": tous}
