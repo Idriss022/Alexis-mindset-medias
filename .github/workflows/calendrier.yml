@@ -1,0 +1,37 @@
+# Calendrier des matchs d'alexismindset.com : met à jour calendrier/matchs.json deux fois par jour, sans le PC.
+# Source : OpenLigaDB (licence ODbL 1.0), sans clé ni compte. Aucun secret : jeton GITHUB_TOKEN du dépôt, limité
+# à l'écriture du contenu. Dépôt public : minutes GitHub Actions gratuites. Le site lit le fichier directement
+# (aucun déploiement Netlify). Si la mise à jour échoue, le fichier précédent reste en ligne et la course passe
+# au rouge (courriel de GitHub au propriétaire du dépôt).
+name: Calendrier des matchs
+on:
+  schedule:
+    - cron: "17 4 * * *"    # 04:17 UTC = 05:17 à Douala : programme du jour
+    - cron: "47 22 * * *"   # 22:47 UTC = 23:47 à Douala : scores de la soirée
+  workflow_dispatch:         # bouton « Run workflow » : test manuel ou relance après une panne
+permissions:
+  contents: write
+concurrency:
+  group: calendrier
+  cancel-in-progress: false
+jobs:
+  maj:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Mise à jour depuis OpenLigaDB
+        run: python3 calendrier/maj_calendrier.py
+      - name: Publication du fichier (seulement s'il a changé)
+        run: |
+          git config user.name "calendrier-alexis"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add calendrier/matchs.json
+          if git diff --cached --quiet; then echo "Aucun changement"; exit 0; fi
+          git commit -m "Calendrier : mise à jour automatique"
+          for essai in 1 2 3; do
+            git push && exit 0
+            sleep 5
+            git pull --rebase
+          done
+          exit 1
