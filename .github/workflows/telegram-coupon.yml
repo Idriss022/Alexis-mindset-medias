@@ -9,7 +9,16 @@
 # - Ce flux ne modifie ni le robot (Cloudflare), ni le calendrier, ni le coupon : il lit et envoie.
 name: Coupon du jour sur Telegram
 on:
-  # Étape 1 : simulation seulement. Les horaires programmés sont ajoutés à l'activation.
+  schedule:
+    - cron: "3 5 * * *"     # 06:03 à Douala (le coupon est visible à 06:00, figé et envoyé à partir de 06:02)
+    - cron: "13 5 * * *"
+    - cron: "29 5 * * *"
+    - cron: "49 5 * * *"
+    - cron: "19 6 * * *"
+    - cron: "7 7 * * *"
+    - cron: "7 8 * * *"
+    - cron: "7 10 * * *"
+    - cron: "7 12 * * *"    # dernier rattrapage (13:07 à Douala), sans effet si le premier match est trop proche
   workflow_dispatch:
     inputs:
       simulation:
