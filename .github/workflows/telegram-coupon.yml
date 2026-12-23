@@ -1,0 +1,82 @@
+# Coupon du jour d'alexismindset.com envoyé dans le canal Telegram d'Alexis (@coachMprono), une fois par jour, à
+# partir de 6 h à Douala (05:00 UTC). Même source que la page du site : calendrier/coupon.json en ligne.
+# - Un seul message par jour : le jour est réservé dans calendrier/telegram-envois.json et enregistré dans le dépôt
+#   AVANT l'envoi ; les courses suivantes et les relances ne renvoient rien.
+# - GitHub démarre souvent les courses programmées en retard : plusieurs horaires se suivent, le premier qui passe
+#   après 05:00 UTC envoie, les autres ne font rien. Rattrapage possible jusqu'à 30 min avant le premier match.
+# - Bouton « Run workflow » : simulation par défaut (contrôles + message écrits dans le journal, AUCUN envoi).
+# - Secret utilisé : TELEGRAM_BOT_TOKEN (jeton du robot d'Alexis), jamais écrit dans le journal.
+# - Ce flux ne modifie ni le robot (Cloudflare), ni le calendrier, ni le coupon : il lit et envoie.
+name: Coupon du jour sur Telegram
+on:
+  # Étape 1 : simulation seulement. Les horaires programmés sont ajoutés à l'activation.
+  workflow_dispatch:
+    inputs:
+      simulation:
+        description: "Simulation : contrôles et message dans le journal, aucun envoi"
+        type: boolean
+        default: true
+      maintenant:
+        description: "Simulation seulement : heure fictive (AAAA-MM-JJTHH:MM:SSZ), vide = maintenant"
+        required: false
+        default: ""
+permissions:
+  contents: write
+concurrency:
+  group: telegram-coupon
+  cancel-in-progress: false
+jobs:
+  envoi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v5
+      - name: Simulation (aucun envoi)
+        if: github.event_name == 'workflow_dispatch' && inputs.simulation
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          MAINTENANT: ${{ inputs.maintenant }}
+        run: |
+          if [ -n "$MAINTENANT" ]; then
+            python3 calendrier/telegram_coupon.py --simulation --maintenant "$MAINTENANT"
+          else
+            python3 calendrier/telegram_coupon.py --simulation
+          fi
+      - name: Contrôles et réservation du jour
+        id: reserve
+        if: github.event_name != 'workflow_dispatch' || !inputs.simulation
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: python3 calendrier/telegram_coupon.py --reserver
+      - name: Enregistrer la réservation (anti-doublon) avant l'envoi
+        if: steps.reserve.outputs.envoyer == 'oui'
+        run: |
+          git config user.name "coupon-telegram-alexis"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add calendrier/telegram-envois.json
+          git commit -m "Telegram : envoi du coupon du jour réservé"
+          for essai in 1 2 3; do
+            git push && exit 0
+            sleep 4
+            git pull --rebase
+          done
+          echo "Réservation non enregistrée : aucun envoi."
+          exit 1
+      - name: Envoi dans le canal
+        id: envoi
+        if: steps.reserve.outputs.envoyer == 'oui'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: python3 calendrier/telegram_coupon.py --envoyer
+      - name: Enregistrer le résultat de l'envoi
+        if: always() && steps.reserve.outputs.envoyer == 'oui' && steps.envoi.conclusion != 'skipped'
+        run: |
+          git add calendrier/telegram-envois.json
+          if git diff --cached --quiet; then echo "Aucun changement"; exit 0; fi
+          git commit -m "Telegram : résultat de l'envoi du coupon du jour"
+          for essai in 1 2 3 4 5; do
+            git push && exit 0
+            sleep 4
+            git pull --rebase
+          done
+          exit 1
