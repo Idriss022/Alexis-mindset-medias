@@ -1,0 +1,12 @@
+{
+ "version": 1,
+ "canal": "@coachMprono",
+ "envois": [
+  {
+   "jour": "2026-12-23",
+   "etat": "reserve",
+   "le": "2026-12-23T12:10:17Z",
+   "essais": 1
+  }
+ ]
+}
