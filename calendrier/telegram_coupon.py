@@ -7,8 +7,8 @@ https://alexismindset.com/coupon-du-jour. Le message reprend sa date, ses rencon
 le lien de la page. Rien n'est recalculé ni ajouté ici.
 
 Règles (demande de Jean Marc, 23/12/2026) :
-- envoi seulement si le coupon EN LIGNE est celui d'aujourd'hui (jour de Douala) et que son heure de publication est
-  passée (6 h à Douala), et si la page du site répond ; jamais un coupon d'un autre jour ;
+- envoi seulement si le coupon EN LIGNE est celui d'aujourd'hui (jour de Douala), visible depuis 2 minutes (6 h 02 à
+  Douala : il est alors figé), identique à celui du dépôt, et si la page du site répond ; jamais un autre jour ;
 - un seul message par jour : calendrier/telegram-envois.json garde la trace. Le jour est RÉSERVÉ (et enregistré dans
   le dépôt) AVANT l'envoi ; une relance ou une course en double ne renvoie donc rien ;
 - rattrapage borné : si la course est en retard, l'envoi reste possible jusqu'à 30 minutes avant le premier coup
@@ -41,6 +41,7 @@ ROBOT = "ALEXIiIS_BOT"                 # robot d'Alexis : tout autre robot est r
 PAGE = "https://alexismindset.com/coupon-du-jour"
 EN_LIGNE = "https://raw.githubusercontent.com/Idriss022/Alexis-mindset-medias/main/calendrier/coupon.json"
 DOUALA = dt.timezone(dt.timedelta(hours=1))   # heure du Cameroun : UTC+1 toute l'année
+STABLE = dt.timedelta(minutes=2)       # le coupon doit être visible depuis 2 min : aucun recalcul ne peut plus arriver
 MARGE = dt.timedelta(minutes=30)       # dernier envoi possible : 30 min avant le premier coup d'envoi
 RESERVE_MAX = dt.timedelta(minutes=20) # réservation sans résultat après ce délai : envoi incertain, jamais relancé
 ESSAIS = 3                             # refus nets de Telegram tolérés par jour avant d'abandonner
@@ -109,8 +110,8 @@ def coupon_du_jour(c, maintenant):
         publie = instant(c["publie"])
     except (KeyError, ValueError, TypeError, AttributeError):
         raise Arret("coupon en ligne sans heure de publication lisible")
-    if maintenant < publie:
-        raise Arret(f"trop tôt : le coupon devient visible sur le site à {iso(publie)}")
+    if maintenant < publie + STABLE:
+        raise Arret(f"trop tôt : le coupon devient visible sur le site à {iso(publie)} (envoi 2 min après, une fois figé)")
     matchs = [m for m in c["matchs"] if isinstance(m, dict) and valide(m)]
     if len(matchs) != len(c["matchs"]):
         raise Arret("un match du coupon en ligne est illisible : aucun envoi partiel")
@@ -293,6 +294,15 @@ def main(argv=None, lire_en_ligne=None, page_ok=None, controler=None, envoyer=No
             raise Arret("coupon en ligne illisible (JSON invalide)")
         matchs = coupon_du_jour(coupon, maintenant)
         jour = coupon["jour"]
+        # Le fichier du dépôt (dernière version) doit être le même que celui en ligne : sinon une mise à jour est en
+        # cours de diffusion et le site pourrait afficher autre chose que le message. On attend la course suivante.
+        try:
+            with open(os.path.join(a.dossier, "coupon.json"), encoding="utf-8") as f:
+                local = json.load(f)
+        except (OSError, ValueError):
+            raise Arret("coupon du dépôt illisible : aucun envoi")
+        if any(local.get(k) != coupon.get(k) for k in ("jour", "publie", "matchs", "ensemble")):
+            raise Arret("le coupon en ligne et celui du dépôt diffèrent (mise à jour en cours de diffusion) : envoi reporté à la course suivante")
         try:
             with open(os.path.join(a.dossier, "matchs.json"), encoding="utf-8") as f:
                 comps = [c for c in json.load(f).get("competitions", []) if isinstance(c, dict)]
