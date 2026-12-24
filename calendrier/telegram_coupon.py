@@ -142,43 +142,78 @@ def pari(m, hockey):
     return f"{eq} marque au moins un but" if mini == 1 else f"{eq} marque au moins {mini} buts"
 
 
-def analyse(m, hockey):
-    """Phrases de l'analyse : seulement les chiffres présents et bien formés dans le fichier (comme sur le site)."""
-    f, out = m.get("faits") or {}, []
+def phrase(m, dites):
+    """UNE phrase d'analyse, la même que sur le site (match.js, phrase()). Le type de pronostic décide de la phrase ; un
+    chiffre qui contredit le pronostic passe en premier (« Attention : ») ; chiffres absents ou insuffisants : rien."""
+    f, k, dom, ext, out = m.get("faits") or {}, m["pari"], m["dom"], m["ext"], []
     num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
     duo = lambda v: isinstance(v, list) and len(v) == 2 and all(num(x) for x in v)
-    if duo(f.get("attendus")):
-        out.append(f"Buts attendus par le calcul : {m['dom']} {nb(f['attendus'][0])} – {nb(f['attendus'][1])} {m['ext']}.")
-    d, e = f.get("dom") or {}, f.get("ext") or {}
-    if duo(d.get("passe")) and duo(e.get("passe")) and d["passe"][1] > 0 and e["passe"][1] > 0:
-        out.append(f"Ce pronostic était bon dans {d['passe'][0]} des {d['passe'][1]} derniers matchs à domicile de {m['dom']} "
-                   f"et dans {e['passe'][0]} des {e['passe'][1]} derniers matchs à l'extérieur de {m['ext']}.")
-    forme = f.get("forme")
-    if isinstance(forme, list) and len(forme) == 2 and all(isinstance(s, str) and re.fullmatch(r"[VND]{1,5}", s) for s in forme):
-        out.append(f"Forme, du plus récent au plus ancien : {m['dom']} {' '.join(forme[0])} · {m['ext']} {' '.join(forme[1])}.")
-    if m.get("c") in hockey:
-        out.append("Hockey sur glace : scores du temps réglementaire (60 minutes), sans la prolongation.")
-    out.append(f"Risque : ce pronostic échoue environ {max(1, int(decimal.Decimal(str((1 - m['p']) * 10)).quantize(decimal.Decimal(1), rounding=decimal.ROUND_HALF_UP)))} fois sur 10.")
-    return out
+    u = lambda v: "buts" if v >= 2 else "but"
+    D, E = f.get("dom") or {}, f.get("ext") or {}
+    cote = 0 if re.match(r"^(1|1X|mt1X|dom.*)$", k) else 1 if re.match(r"^(2|X2|mtX2|ext.*)$", k) else -1
+    assez = all(isinstance(x.get("n"), int) and x["n"] >= 5 for x in (D, E))
+    ligne = float(re.sub(r"^\D+", "", k)) if re.match(r"^(dom|ext|plus|moins)", k) else 0
+    mini = int(ligne + 0.5)
+    at = f["attendus"] if duo(f.get("attendus")) and assez else None
+
+    def forme():
+        s = f.get("forme")
+        if not (isinstance(s, list) and len(s) == 2 and all(isinstance(x, str) and re.fullmatch(r"[VND]{5}", x) for x in s)):
+            return
+        d = [x.count("D") for x in s]
+        dire = lambda e, n: f"{e} n'a pas perdu" if n == 0 else f"{e} a perdu une fois" if n == 1 else f"{e} a perdu {n} fois"
+        out.append(("forme", d[cote] > d[1 - cote] or d[cote] >= 3, f"Sur leurs 5 derniers matchs, {dire(dom, d[0])} et {dire(ext, d[1])}."))
+
+    def attendus():
+        if at:
+            contre = at[cote] < mini if ligne else at[cote] < at[1 - cote] or (k in ("1", "2") and at[0] == at[1])
+            out.append(("attendus", contre, f"Le calcul attend environ {nb(at[0])} {u(at[0])} pour {dom} et {nb(at[1])} pour {ext}."))
+
+    def passe():
+        a, b = D.get("passe"), E.get("passe")
+        if duo(a) and duo(b) and a[1] >= 5 and b[1] >= 5:
+            out.append(("passe", 2 * a[0] < a[1] or 2 * b[0] < b[1] or (a[0] + b[0]) / (a[1] + b[1]) < 0.6,
+                        f"Derniers matchs : scénario vu {a[0]} fois sur {a[1]} pour {dom} à domicile, {b[0]} fois sur {b[1]} pour {ext} à l'extérieur."))
+
+    def total():
+        if at:
+            s = at[0] + at[1]
+            out.append(("total", s < mini if k.startswith("plus") else k.startswith("moins") and s > int(ligne), f"Le calcul attend environ {nb(s)} {u(s)} au total."))
+
+    def attaque():
+        x, y = (E, D) if cote else (D, E)
+        if assez and num(x.get("marques")) and num(y.get("encaisses")):
+            e, autre, ou, la = (ext, dom, "à l'extérieur", "à domicile") if cote else (dom, ext, "à domicile", "à l'extérieur")
+            out.append(("att", x["marques"] < mini or y["encaisses"] < mini,
+                        f"{e} marque {nb(x['marques'])} {u(x['marques'])} par match {ou}, {autre} en encaisse {nb(y['encaisses'])} {la}."))
+
+    ordre = ((forme, attendus, passe) if k in ("1", "2", "1X", "X2") else (attaque, passe, attendus) if re.match(r"^(dom|ext)", k)
+             else (passe, attendus) if cote >= 0 else (total, passe) if ligne else (passe, total))
+    for x in ordre:
+        x()
+    if not out:
+        return ""
+    cle = lambda o: o[0] + (str(cote) if o[0] == "att" else "")
+    contre = next((o for o in out if o[1]), None)
+    choix = contre or next((o for o in out if cle(o) not in dites), out[0])
+    dites.add(cle(choix))
+    s = choix[2]
+    if contre:
+        s = "Attention : " + (s if s.startswith((dom, ext)) else s[0].lower() + s[1:])
+    return re.sub(r"\.\.$", ".", s)
 
 
 def message(c, matchs, noms, hockey):
-    """Texte du message (texte simple, sans mise en forme : aucun caractère de la source n'est interprété)."""
-    L = [f"COUPON DU JOUR — {jour_long(c['jour'])}",
-         "Calcul statistique automatique, pas les coupons personnels d'Alexis. Aucun gain garanti.", ""]
+    """Message court (demande de Jean Marc, 24/12/2026) : le match, le pronostic, une phrase d'analyse. Texte simple, sans
+    mise en forme : aucun caractère de la source n'est interprété. Le détail des chiffres reste sur la page du site."""
+    L, dites = [f"COUPON DU JOUR — {jour_long(c['jour'])}", ""], set()
     for i, m in enumerate(matchs, 1):
         h = instant(m["debut"]).astimezone(DOUALA)
         quand = h.strftime("%H:%M") + ("" if h.date().isoformat() == c["jour"] else f" le {h.day:02d}/{h.month:02d}")
-        L += [f"{i}) {noms.get(m.get('c'), m.get('c') or '')} · {quand} (heure du Cameroun)",
-              f"{m['dom']} – {m['ext']}",
-              f"Pronostic : {pari(m, hockey)}",
-              f"Probabilité estimée : {nb(m['p'] * 100, 0)} %"]
-        L += ["Analyse : " + " ".join(analyse(m, hockey)), ""]
-    ens = c.get("ensemble")
-    if len(matchs) > 1 and isinstance(ens, (int, float)) and not isinstance(ens, bool) and 0 < ens < 1:
-        L.append(f"Les {len(matchs)} pronostics réussis ensemble : environ {nb(ens * 100, 0)} %. Un seul échec fait perdre un combiné.")
-    L += ["Ce sont des estimations, pas des certitudes. Aucune cote de bookmaker n'est donnée : vérifie la cote réelle avant de jouer. 18+.",
-          "", f"Analyses complètes et résultats : {PAGE}"]
+        s = phrase(m, dites)
+        L += [f"{i}) {m['dom']} – {m['ext']}", f"{noms.get(m.get('c'), m.get('c') or '')} · {quand}",
+              f"Pronostic : {pari(m, hockey)} ({nb(m['p'] * 100, 0)} %)"] + ([s] if s else []) + [""]
+    L += ["Heures du Cameroun. Calcul automatique, aucun gain garanti. 18+", f"Détails et résultats : {PAGE}"]
     if isinstance(c.get("mention"), str) and c["mention"]:
         L.append(c["mention"])
     texte = "\n".join(L)
