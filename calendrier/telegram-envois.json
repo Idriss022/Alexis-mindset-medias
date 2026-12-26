@@ -31,9 +31,12 @@
   },
   {
    "jour": "2026-12-26",
-   "etat": "reserve",
-   "le": "2026-12-26T11:35:58Z",
-   "essais": 1
+   "etat": "envoye",
+   "le": "2026-12-26T11:36:00Z",
+   "essais": 1,
+   "message_id": 3377,
+   "empreinte": "fb4d9da69e725661",
+   "matchs": 4
   }
  ]
 }
