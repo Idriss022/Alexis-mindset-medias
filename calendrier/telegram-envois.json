@@ -28,6 +28,12 @@
    "message_id": 3372,
    "empreinte": "14d47a67d4dc4f26",
    "matchs": 4
+  },
+  {
+   "jour": "2026-12-26",
+   "etat": "reserve",
+   "le": "2026-12-26T11:35:58Z",
+   "essais": 1
   }
  ]
 }
