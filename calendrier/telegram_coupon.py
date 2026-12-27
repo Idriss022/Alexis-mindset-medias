@@ -393,7 +393,9 @@ def main(argv=None, lire_en_ligne=None, page_ok=None, controler=None, envoyer=No
             raise Arret("préciser --simulation, --reserver ou --envoyer")
         avant = next((x for x in journal["envois"] if x.get("jour") == jour), None)
         journal["envois"] = [x for x in journal["envois"] if x.get("jour") != jour]
-        journal["envois"].append({"jour": jour, "etat": "reserve", "le": iso(maintenant), "essais": int((avant or {}).get("essais", 0)) + 1})
+        # « course » rend chaque réservation unique : deux courses à la même seconde ne peuvent pas enregistrer la même.
+        journal["envois"].append({"jour": jour, "etat": "reserve", "le": iso(maintenant), "essais": int((avant or {}).get("essais", 0)) + 1,
+                                  "course": f"{os.environ.get('GITHUB_RUN_ID', 'local')}-{os.environ.get('GITHUB_RUN_ATTEMPT', '1')}"})
         ecrire_journal(chemin, journal)
         sortie_github("envoyer", "oui")
         print(f"Coupon du {jour} : envoi réservé (anti-doublon), à enregistrer dans le dépôt avant l'envoi.")
