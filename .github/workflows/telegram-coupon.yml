@@ -45,6 +45,8 @@ jobs:
     timeout-minutes: 6
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: main   # état du dépôt au DÉPART de la course ; par défaut c'est celui du déclenchement, périmé si elle a attendu derrière une autre
       - name: Simulation (aucun envoi)
         if: github.event_name == 'workflow_dispatch' && inputs.simulation
         env:
