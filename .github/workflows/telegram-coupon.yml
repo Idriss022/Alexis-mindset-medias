@@ -2,13 +2,18 @@
 # partir de 6 h à Douala (05:00 UTC). Même source que la page du site : calendrier/coupon.json en ligne.
 # - Un seul message par jour : le jour est réservé dans calendrier/telegram-envois.json et enregistré dans le dépôt
 #   AVANT l'envoi ; les courses suivantes et les relances ne renvoient rien.
-# - GitHub démarre souvent les courses programmées en retard : plusieurs horaires se suivent, le premier qui passe
-#   après 05:00 UTC envoie, les autres ne font rien. Rattrapage possible jusqu'à 30 min avant le premier match.
+# - À l'heure : le robot (programmateur Cloudflare, ponctuel) lance ce flux à 06:03, 06:23 et 06:43 à Douala par
+#   « repository_dispatch ». Le premier envoie, les autres ne font rien.
+# - En secours : GitHub démarre ses courses programmées avec 3 à 8 h de retard (mesuré du 23 au 27/12/2026) ; les
+#   horaires ci-dessous restent, sans effet si le coupon est déjà parti. Rattrapage jusqu'à 30 min avant le premier match.
+# - Preuve : la course passe au ROUGE (courriel de GitHub) tant que l'envoi du jour n'est pas confirmé (verifier_envoi.py).
 # - Bouton « Run workflow » : simulation par défaut (contrôles + message écrits dans le journal, AUCUN envoi).
 # - Secret utilisé : TELEGRAM_BOT_TOKEN (jeton du robot d'Alexis), jamais écrit dans le journal.
 # - Ce flux ne modifie ni le robot (Cloudflare), ni le calendrier, ni le coupon : il lit et envoie.
 name: Coupon du jour sur Telegram
 on:
+  repository_dispatch:
+    types: [telegram-coupon]   # demandé par le robot : 05:03, 05:23 et 05:43 UTC
   schedule:
     - cron: "3 5 * * *"     # 06:03 à Douala (le coupon est visible à 06:00, figé et envoyé à partir de 06:02)
     - cron: "13 5 * * *"
@@ -89,3 +94,6 @@ jobs:
             git pull --rebase
           done
           exit 1
+      - name: Preuve d'envoi (rouge si le coupon du jour n'est pas confirmé)
+        if: always() && (github.event_name != 'workflow_dispatch' || !inputs.simulation)
+        run: python3 calendrier/verifier_envoi.py

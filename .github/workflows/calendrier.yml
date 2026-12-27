@@ -7,7 +7,9 @@
 # GitHub au propriétaire du dépôt).
 name: Calendrier des matchs
 on:
-  schedule:
+  repository_dispatch:
+    types: [calendrier]     # demandé par le robot (Cloudflare, à l'heure) : 23:03 et 04:03 UTC = 00:03 et 05:03 à Douala
+  schedule:                 # secours : GitHub démarre ces courses avec 3 à 8 h de retard (mesuré du 23 au 27/12/2026)
     - cron: "47 22 * * *"   # 22:47 UTC = 23:47 à Douala : scores de la soirée, coupon du lendemain préparé
     - cron: "17 4 * * *"    # 04:17 UTC = 05:17 à Douala : programme du jour, coupon recalculé avant 6 h
     - cron: "23 6 * * *"    # 06:23 UTC = 07:23 à Douala : rattrapage si les deux courses précédentes ont manqué
