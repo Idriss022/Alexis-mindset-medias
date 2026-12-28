@@ -46,6 +46,13 @@
    "message_id": 3379,
    "empreinte": "31cdd21dae424040",
    "matchs": 4
+  },
+  {
+   "jour": "2026-12-28",
+   "etat": "reserve",
+   "le": "2026-12-28T05:03:59Z",
+   "essais": 1,
+   "course": "52228646708-1"
   }
  ]
 }
