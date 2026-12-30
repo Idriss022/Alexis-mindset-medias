@@ -66,6 +66,13 @@
    "message_id": 3400,
    "empreinte": "0113a85fd80ff396",
    "matchs": 4
+  },
+  {
+   "jour": "2026-12-30",
+   "etat": "reserve",
+   "le": "2026-12-30T05:04:00Z",
+   "essais": 1,
+   "course": "52683709009-1"
   }
  ]
 }
