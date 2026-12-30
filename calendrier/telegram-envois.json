@@ -69,10 +69,13 @@
   },
   {
    "jour": "2026-12-30",
-   "etat": "reserve",
-   "le": "2026-12-30T05:04:00Z",
+   "etat": "envoye",
+   "le": "2026-12-30T05:04:04Z",
    "essais": 1,
-   "course": "52683709009-1"
+   "course": "52683709009-1",
+   "message_id": 3408,
+   "empreinte": "ec05ffe63aa77441",
+   "matchs": 4
   }
  ]
 }
