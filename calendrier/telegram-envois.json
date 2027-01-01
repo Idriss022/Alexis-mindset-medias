@@ -86,6 +86,13 @@
    "message_id": 3414,
    "empreinte": "04b841a0bae5b934",
    "matchs": 4
+  },
+  {
+   "jour": "2027-01-01",
+   "etat": "reserve",
+   "le": "2027-01-01T05:04:03Z",
+   "essais": 1,
+   "course": "53092043068-1"
   }
  ]
 }
